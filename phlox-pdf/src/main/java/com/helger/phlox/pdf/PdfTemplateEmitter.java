@@ -20,7 +20,6 @@ import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.util.Iterator;
 import java.util.List;
-import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
@@ -55,7 +54,6 @@ import com.helger.pdflayout.element.box.PLBox;
 import com.helger.pdflayout.element.hbox.PLHBox;
 import com.helger.pdflayout.element.image.EPLImageType;
 import com.helger.pdflayout.element.image.PLImage;
-import com.helger.pdflayout.element.link.AbstractPLExternalLink;
 import com.helger.pdflayout.element.list.IBulletPointCreator;
 import com.helger.pdflayout.element.list.PLBulletPointList;
 import com.helger.pdflayout.element.special.PLPageBreak;
@@ -78,6 +76,7 @@ import com.helger.pdflayout.spec.WidthSpec;
 import com.helger.pdflayout.tagging.EPLStructureRole;
 import com.helger.phlox.api.PhloxLogHelper;
 import com.helger.phlox.api.PhloxRuntimeException;
+import com.helger.phlox.template.PhloxLinkHelper;
 import com.helger.phlox.template.PhloxTemplatePostParser;
 import com.helger.phlox.template.ast.AbstractPhloxAstVisitor;
 import com.helger.phlox.template.ast.PhloxGroupNode;
@@ -266,19 +265,6 @@ public final class PdfTemplateEmitter extends
         ret = ret == null ? aStyle : ret.getOverlaidWith (aStyle);
     }
     return ret;
-  }
-
-  /**
-   * PDF only allows links to a few URI schemes; other targets, like attachments, stay plain text.
-   */
-  private static boolean _isSupportedLink (@Nullable final String sDestination)
-  {
-    if (sDestination == null)
-      return false;
-    final int nColon = sDestination.indexOf (':');
-    return nColon > 0 &&
-           AbstractPLExternalLink.getAllowedURISchemes ()
-                                 .contains (sDestination.substring (0, nColon).toLowerCase (Locale.ROOT));
   }
 
   @NonNull
@@ -1033,7 +1019,8 @@ public final class PdfTemplateEmitter extends
                             @NonNull final Link aLink,
                             @NonNull final List <StringBuilder> aLines)
   {
-    if (_isSupportedLink (aLink.getDestination ()))
+    // The same check as in HTML: rich text creates the URI action without checking the scheme
+    if (PhloxLinkHelper.isSafeLink (aLink.getDestination ()))
       _appendWrappedRecursive (aAst,
                                aLink,
                                aLines,
@@ -1043,7 +1030,7 @@ public final class PdfTemplateEmitter extends
                                "{link}");
     else
     {
-      // Links to unsupported targets: keep the text
+      // Unsafe or relative targets, like attachments: keep the text
       visitInlineChildren (aAst, aLink, aLines);
     }
   }

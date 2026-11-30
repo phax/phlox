@@ -45,6 +45,9 @@ import org.apache.pdfbox.pdfparser.PDFStreamParser;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.apache.pdfbox.pdmodel.graphics.image.PDImageXObject;
+import org.apache.pdfbox.pdmodel.interactive.action.PDActionURI;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotation;
+import org.apache.pdfbox.pdmodel.interactive.annotation.PDAnnotationLink;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.pdfbox.text.TextPosition;
 import org.junit.Test;
@@ -82,6 +85,21 @@ import com.helger.phlox.ubl.UblInvoiceReader;
  */
 public final class PdfTemplateEmitterTest
 {
+  private static final String [] UNSAFE_LINK_VALUES = { "javascript:alert(1)",
+                                                         "JaVaScRiPt:alert(2)",
+                                                         " javascript:alert(3)",
+                                                         "<javascript:alert(4)>",
+                                                         "[x](javascript:alert(5))",
+                                                         "x)[y](javascript:alert(6)",
+                                                         "javascript&#58;alert(7)",
+                                                         "javascript%3Aalert(8)",
+                                                         "data:text/html;base64,PHNjcmlwdD5hbGVydCg5KTwvc2NyaXB0Pg==",
+                                                         "vbscript:msgbox(10)",
+                                                         "//evil.example/11",
+                                                         "../admin/12",
+                                                         "#anchor13",
+                                                         "<a href=\"javascript:alert(14)\">x</a>" };
+
   private static PhloxInvoice _read (final IInvoiceReader <InputStream> aReader, final String sPath)
   {
     try (final InputStream aIS = new ClassPathResource (MockPhloxTestFiles.BASE_PATH + sPath).getInputStream ())
@@ -122,6 +140,23 @@ public final class PdfTemplateEmitterTest
     {
       throw new IllegalStateException ("Failed to read the PDF", ex);
     }
+  }
+
+  private static ICommonsList <String> _linkTargets (final byte [] aPdf)
+  {
+    final ICommonsList <String> ret = new CommonsArrayList <> ();
+    try (final PDDocument aDoc = Loader.loadPDF (aPdf))
+    {
+      for (final PDPage aPage : aDoc.getPages ())
+        for (final PDAnnotation aAnnotation : aPage.getAnnotations ())
+          if (aAnnotation instanceof final PDAnnotationLink aLink)
+            ret.add (aLink.getAction () instanceof final PDActionURI aURI ? aURI.getURI () : String.valueOf (aLink.getAction ()));
+    }
+    catch (final IOException ex)
+    {
+      throw new IllegalStateException ("Failed to read the PDF", ex);
+    }
+    return ret;
   }
 
   private static void _renderAll (final IInvoiceReader <InputStream> aReader,
@@ -281,6 +316,23 @@ public final class PdfTemplateEmitterTest
     assertTrue (sText, sText.contains ("{link[https://evil.example/pay]}CLICK{link}"));
     assertTrue (sText, sText.contains ("{bg:#ff0000}RED{bg}"));
     assertTrue (sText, sText.contains ("x"));
+  }
+
+  @Test
+  public void testInvoiceDataNeverBecomesUnsafeLink ()
+  {
+    final PhloxInvoice aModel = _read (UblInvoiceReader.fromUbl21 (), "2017/ubl/invoice/ubl-tc434-example1.xml");
+    final PhloxTemplate aTemplate = PhloxTemplate.fromString ("A {{BT-1}} B [x]({{BT-1}}) C [y](mailto:{{BT-1}}) D <{{BT-1}}>");
+    for (final String sValue : UNSAFE_LINK_VALUES)
+    {
+      aModel.setNumber (sValue);
+      for (final String sTarget : _linkTargets (_render (aModel, aTemplate, Locale.ENGLISH)))
+        assertTrue (sValue + " -> " + sTarget, sTarget.startsWith ("https://") || sTarget.startsWith ("mailto:"));
+    }
+
+    // An absolute http target of the invoice is still a link
+    aModel.setNumber ("https://example.org/doc");
+    assertTrue (_linkTargets (_render (aModel, aTemplate, Locale.ENGLISH)).contains ("https://example.org/doc"));
   }
 
   @Test

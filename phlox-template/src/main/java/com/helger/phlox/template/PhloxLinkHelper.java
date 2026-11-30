@@ -16,37 +16,41 @@
  */
 package com.helger.phlox.template;
 
-import java.util.Locale;
-
 import org.jspecify.annotations.Nullable;
 
 /**
  * Decides which link targets of a template reach the output, because a target can contain values of
- * the invoice.
+ * the invoice. The HTML and the PDF writer share this check, so a target is a link in both formats
+ * or in none. It does not depend on any global setting.
  *
  * @author Philip Helger
  */
 public final class PhloxLinkHelper
 {
+  private static final String [] SAFE_PREFIXES = { "http://", "https://", "mailto:" };
+
   private PhloxLinkHelper ()
   {}
 
   /**
-   * Check if a link target is safe to be followed by the reader of the output.
+   * Check if a link target is safe to be followed by the reader of the output. Only absolute targets
+   * with a known harmless scheme qualify. A relative target is no link either, because it could
+   * point to another host (<code>//host</code>) or to a resource next to the output.
    *
    * @param sDestination
    *        The link target. May be {@code null}.
-   * @return {@code true} for a relative target and for the schemes <code>http</code>,
-   *         <code>https</code> and <code>mailto</code>.
+   * @return {@code true} only for a target that starts with <code>http://</code>,
+   *         <code>https://</code> or <code>mailto:</code> (case insensitive) and has more after
+   *         it.
    */
   public static boolean isSafeLink (@Nullable final String sDestination)
   {
     if (sDestination == null)
       return false;
-    final int nColon = sDestination.indexOf (':');
-    if (nColon < 0)
-      return true;
-    final String sScheme = sDestination.substring (0, nColon).toLowerCase (Locale.ROOT);
-    return sScheme.equals ("http") || sScheme.equals ("https") || sScheme.equals ("mailto");
+    for (final String sPrefix : SAFE_PREFIXES)
+      if (sDestination.length () > sPrefix.length () &&
+          sDestination.regionMatches (true, 0, sPrefix, 0, sPrefix.length ()))
+        return true;
+    return false;
   }
 }

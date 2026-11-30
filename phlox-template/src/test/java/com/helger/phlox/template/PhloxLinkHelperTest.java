@@ -34,11 +34,32 @@ public final class PhloxLinkHelperTest
     assertTrue (PhloxLinkHelper.isSafeLink ("https://example.org"));
     assertTrue (PhloxLinkHelper.isSafeLink ("HTTP://example.org"));
     assertTrue (PhloxLinkHelper.isSafeLink ("mailto:a@example.org"));
-    assertTrue (PhloxLinkHelper.isSafeLink ("relative/path"));
+    assertTrue (PhloxLinkHelper.isSafeLink ("MailTo:a@example.org"));
 
     assertFalse (PhloxLinkHelper.isSafeLink ("javascript:alert(1)"));
     assertFalse (PhloxLinkHelper.isSafeLink ("JavaScript:alert(1)"));
+    assertFalse (PhloxLinkHelper.isSafeLink (" javascript:alert(1)"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("java\tscript:alert(1)"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("vbscript:msgbox(1)"));
     assertFalse (PhloxLinkHelper.isSafeLink ("data:text/html,x"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("file:///etc/passwd"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("tel:+43123"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("ftp://example.org"));
     assertFalse (PhloxLinkHelper.isSafeLink (null));
+    assertFalse (PhloxLinkHelper.isSafeLink (""));
+
+    // Relative targets are no links
+    assertFalse (PhloxLinkHelper.isSafeLink ("relative/path"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("www.example.org"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("//evil.example/x"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("/\\evil.example/x"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("#anchor"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("javascript%3Aalert(1)"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("javascript&#58;alert(1)"));
+
+    // A scheme without anything after it
+    assertFalse (PhloxLinkHelper.isSafeLink ("https://"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("mailto:"));
+    assertFalse (PhloxLinkHelper.isSafeLink ("http:example.org"));
   }
 }

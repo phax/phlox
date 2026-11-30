@@ -26,6 +26,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.Test;
@@ -58,6 +59,21 @@ import com.helger.phlox.ubl.UblInvoiceReader;
  */
 public final class HtmlTemplateEmitterTest
 {
+  private static final String [] UNSAFE_LINK_VALUES = { "javascript:alert(1)",
+                                                         "JaVaScRiPt:alert(2)",
+                                                         " javascript:alert(3)",
+                                                         "<javascript:alert(4)>",
+                                                         "[x](javascript:alert(5))",
+                                                         "x)[y](javascript:alert(6)",
+                                                         "javascript&#58;alert(7)",
+                                                         "javascript%3Aalert(8)",
+                                                         "data:text/html;base64,PHNjcmlwdD5hbGVydCg5KTwvc2NyaXB0Pg==",
+                                                         "vbscript:msgbox(10)",
+                                                         "//evil.example/11",
+                                                         "../admin/12",
+                                                         "#anchor13",
+                                                         "<a href=\"javascript:alert(14)\">x</a>" };
+
   private static PhloxInvoice _read (final IInvoiceReader <InputStream> aReader, final String sPath)
   {
     try (final InputStream aIS = new ClassPathResource (MockPhloxTestFiles.BASE_PATH + sPath).getInputStream ())
@@ -187,6 +203,31 @@ public final class HtmlTemplateEmitterTest
     assertTrue (sHtml.contains ("text-align:right"));
     assertTrue (sHtml.contains ("page-break-after:always"));
     assertTrue (sHtml.contains ("<pre><code>indented code"));
+  }
+
+  @Test
+  public void testInvoiceDataNeverBecomesUnsafeLink ()
+  {
+    final PhloxInvoice aModel = _read (UblInvoiceReader.fromUbl21 (), "2017/ubl/invoice/ubl-tc434-example1.xml");
+    final PhloxTemplate aTemplate = PhloxTemplate.fromString ("A {{BT-1}} B [x]({{BT-1}}) C [y](mailto:{{BT-1}}) D <{{BT-1}}>");
+    final Pattern aHref = Pattern.compile ("href=\"([^\"]*)\"");
+    for (final String sValue : UNSAFE_LINK_VALUES)
+    {
+      aModel.setNumber (sValue);
+      final String sHtml = _render (aModel, aTemplate, Locale.ENGLISH);
+      final Matcher aMatcher = aHref.matcher (sHtml);
+      while (aMatcher.find ())
+      {
+        final String sTarget = aMatcher.group (1);
+        assertTrue (sValue + " -> " + sTarget,
+                    sTarget.startsWith ("https://") || sTarget.startsWith ("mailto:"));
+      }
+      assertFalse (sValue, sHtml.contains ("<script"));
+    }
+
+    // An absolute http target of the invoice is still a link
+    aModel.setNumber ("https://example.org/doc");
+    assertTrue (_render (aModel, aTemplate, Locale.ENGLISH).contains ("href=\"https://example.org/doc\""));
   }
 
   @Test
