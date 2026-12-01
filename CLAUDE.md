@@ -28,7 +28,7 @@ Modules:
 - `phlox-html` — HTML5 writer
 - `phlox-pdf` — PDF writer (PDFBox via ph-pdf-layout, rich text via ph-pdf-layout-richtext)
 - `phlox-text` — plain-text writer: `TextTemplateEmitter` walks the AST (styling stripped, tables in aligned columns, groups stacked), `TextRenderContext.setLineWidth` (default 80, 0 = no wrapping); `applyTheme` applies only the `common` part
-- `phlox-cli` — picocli CLI; produces `phlox-cli-full.jar` (shaded fat JAR, main class `PhloxCli`)
+- `phlox-cli` — picocli CLI; produces `phlox-cli-full.jar` (shaded fat JAR, main class `PhloxCli`). Docker image `phelger/phlox`: `phlox-cli/Dockerfile` (Temurin 25 JRE, `WORKDIR /data`) always downloads `phlox-cli-<version>-shaded.jar` of the build argument `VERSION` (required) from the GitHub release of the tag `phlox-parent-pom-<version>` - never from `target/`, so that no local files end up in the image; so that asset must be attached to every release. The image build has a training run (PDF of `peppol-base-example.xml`, downloaded from the release tag on GitHub) that creates the JDK 25 AOT cache (`-XX:AOTCacheOutput`, used via `-XX:AOTCache` in the `ENTRYPOINT`) and the PDFBox font cache (`/var/cache/pdfbox`, must stay world-writable, otherwise PDFBox ignores it) - its JVM options must stay identical to those of the `ENTRYPOINT`. Built and pushed with `docker/build.sh [version]` (default is a constant in the script - bump it on release; amd64 + arm64, tags `<version>` and `latest`). No CI; pushing is done by the user.
 
 ## Hard constraints
 
