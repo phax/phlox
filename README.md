@@ -122,7 +122,7 @@ On Linux add `--user "$(id -u):$(id -g)"`, so that the written files belong to y
 The image contains an AOT cache of JDK 25 (classes loaded and linked ahead of time) and the PDFBox font cache, both
 created when the image is built - a run starts about 40% faster, and no volume is needed for that.
 
-`docker/build.sh [version]` (run from `docker/`) builds the image of a released version for linux/amd64 and linux/arm64
+`docker/build-all.sh [version]` (run from `docker/`) builds the image of a released version for linux/amd64 and linux/arm64
 and pushes it, tagged `<version>` and `latest`; without the parameter, the version set in the script is used.
 The `Dockerfile` (`phlox-cli/Dockerfile`, build argument `VERSION`, required) always downloads `phlox-cli-<version>-shaded.jar`
 from the GitHub release of the tag `phlox-parent-pom-<version>` - a local build is never used, so that no local files end up in the image.

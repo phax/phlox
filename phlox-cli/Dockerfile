@@ -17,7 +17,7 @@
 
 # Dockerfile for the phlox command line client
 # Downloads the shaded JAR of a released version from the GitHub release - a local build is never used.
-#   docker build --build-arg VERSION=<version> .   (or use docker/build.sh)
+#   docker build --build-arg VERSION=<version> .   (or use docker/build-all.sh)
 
 FROM eclipse-temurin:25-jre
 
@@ -87,4 +87,11 @@ WORKDIR /data
 
 # Disable the HotSpot Base64 intrinsic as mitigation for CVE-2026-114938 ("Java2Shell")
 # Min/MaxRAMPercentage: the maximum heap if a memory limit is set (below / above 250 MB) - the JVM is the only process
-ENTRYPOINT ["java", "-XX:-UseBASE64Intrinsics", "-Djava.security.egd=file:/dev/urandom", "-XX:MinRAMPercentage=50", "-XX:MaxRAMPercentage=80", "-Dpdfbox.fontcache=/var/cache/pdfbox", "-XX:AOTCache=/opt/phlox/phlox.aot", "-jar", "/opt/phlox/phlox-cli.jar"]
+ENTRYPOINT ["java", \
+            "-XX:-UseBASE64Intrinsics", \
+            "-Djava.security.egd=file:/dev/urandom", \
+            "-XX:MinRAMPercentage=50", \
+            "-XX:MaxRAMPercentage=80", \
+            "-Dpdfbox.fontcache=/var/cache/pdfbox", \
+            "-XX:AOTCache=/opt/phlox/phlox.aot", \
+            "-jar", "/opt/phlox/phlox-cli.jar"]
