@@ -262,6 +262,10 @@ public class PhloxCli implements Callable <Integer>
            description = "PDF only: embed the attached documents of the invoice (BG-24) into the PDF (relationship 'Supplement'). Requires PDF/A-3; without --pdfa, 3b is used.")
   boolean m_bEmbedAttachments;
 
+  @Option (names = "--force-attachments",
+           description = "PDF only: with --zugferd and --embed-attachments, embed attached documents even if ZUGFeRD / Factur-X does not permit them (a format other than PDF, TXT, GIF, TIFF, JPG, CSV, XML, JSON, XLS, XLSX and ODS, or a MIME type that does not match the content). Without it such an attachment stops the creation. The PDF then does not conform to ZUGFeRD / Factur-X.")
+  boolean m_bForceAttachments;
+
   @Option (names = "--creation-date-time",
            description = "PDF only: the creation date and time in the metadata, in ISO 8601 with offset like 2026-11-01T10:15:30+01:00. A fixed value makes the output reproducible. Default: the theme or the current time.")
   String m_sCreationDateTime;
@@ -515,6 +519,8 @@ public class PhloxCli implements Callable <Integer>
 
     if (m_bEmbedAttachments)
       aCtx.setEmbedAttachments (true);
+    if (m_bForceAttachments)
+      aCtx.setForceAttachments (true);
     if (aCtx.isEmbedAttachments () && ePdfALevel == null)
       ePdfALevel = EPdfALevel.PDF_A_3B;
     if (m_bEmbedSource || m_bZugferd)
@@ -570,11 +576,12 @@ public class PhloxCli implements Callable <Integer>
          m_bPdfUA ||
          m_bEmbedSource ||
          m_bEmbedAttachments ||
+         m_bForceAttachments ||
          m_bZugferd ||
          m_sZugferdProfile != null ||
          m_sCreationDateTime != null) && m_eFormat != EOutputFormat.PDF)
     {
-      System.err.println ("--pdfa, --pdfua, --embed-source, --embed-attachments, --zugferd, --zugferd-profile and --creation-date-time require --format PDF");
+      System.err.println ("--pdfa, --pdfua, --embed-source, --embed-attachments, --force-attachments, --zugferd, --zugferd-profile and --creation-date-time require --format PDF");
       return Integer.valueOf (2);
     }
     if ((m_aAmountMinFractionDigits != null && m_aAmountMinFractionDigits.intValue () < 0) ||

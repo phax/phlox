@@ -52,13 +52,16 @@ public final class PdfRenderContextThemeTest
     assertEquals (aDefault.getPdfALevel (), aEmpty.getPdfALevel ());
     assertEquals (Boolean.valueOf (aDefault.isPdfUA ()), Boolean.valueOf (aEmpty.isPdfUA ()));
     assertEquals (Boolean.valueOf (aDefault.isEmbedAttachments ()), Boolean.valueOf (aEmpty.isEmbedAttachments ()));
+    assertEquals (Boolean.valueOf (aDefault.isForceAttachments ()), Boolean.valueOf (aEmpty.isForceAttachments ()));
     assertEquals (aDefault.getDocumentCreationDateTime (), aEmpty.getDocumentCreationDateTime ());
 
     final PdfRenderContext aCtx = _apply ("{\"pdf\":{\"pdfALevel\":\"3A\",\"pdfUA\":true,\"embedAttachments\":true,"
+                                          + "\"forceAttachments\":true,"
                                           + "\"documentCreationDateTime\":\"2026-11-01T10:15:30+01:00\"}}");
     assertEquals (EPdfALevel.PDF_A_3A, aCtx.getPdfALevel ());
     assertEquals (Boolean.TRUE, Boolean.valueOf (aCtx.isPdfUA ()));
     assertEquals (Boolean.TRUE, Boolean.valueOf (aCtx.isEmbedAttachments ()));
+    assertEquals (Boolean.TRUE, Boolean.valueOf (aCtx.isForceAttachments ()));
     assertEquals (ZonedDateTime.parse ("2026-11-01T10:15:30+01:00"), aCtx.getDocumentCreationDateTime ());
   }
 

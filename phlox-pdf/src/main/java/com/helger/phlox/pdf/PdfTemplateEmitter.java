@@ -962,7 +962,9 @@ public final class PdfTemplateEmitter extends
                             @NonNull final Text aText,
                             @NonNull final List <StringBuilder> aLines)
   {
-    final String sText = m_bUppercase ? aText.getLiteral ().toUpperCase (m_aCtx.getLocale ()) : aText.getLiteral ();
+    // No font has a glyph for a tab, so it would be drawn as '?'. Show it as a space, as HTML does.
+    final String sLiteral = StringReplace.replaceAll (aText.getLiteral (), '\t', ' ');
+    final String sText = m_bUppercase ? sLiteral.toUpperCase (m_aCtx.getLocale ()) : sLiteral;
     _getLastLine (aLines).append (_getProtected (PdfTextSupport.escapeMarkup (PdfTextSupport.separateCurrencySymbol (sText))));
   }
 

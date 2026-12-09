@@ -68,5 +68,6 @@ Standard Maven (Java 17+, Maven 3.x). The compiler release is 17 through `java.v
 
 ## Other
 
+- ZUGFeRD / Factur-X (`PdfInvoiceWriter._addFacturX`) follows the carrier rules up to ZUGFeRD 2.6 / Factur-X 1.10 (from 2027-01-04). The tests check the output with kaltblut against every `EHybridRuleSet`, each with its effective date as reference date - never with the default date "today". Attachments of a ZUGFeRD PDF must pass `EFacturXAttachmentFormat` (BR-HYBRID-19) unless `PdfRenderContext.setForceAttachments`; attachments named like the invoice XML get `.orig` before the extension in every PDF. `fx:Version` stays `1.0` also for XRECHNUNG (2.6 asks for the XRechnung version, but the code list of BR-HYBRID-09 lacks it; see the README).
 - `PhloxProgramWatermark.setInstance(...)` is a singleton set once at JVM startup (used for attribution in OSS vs. commercial builds) — not a per-render option.
 - Shade plugin in `phlox-cli` uses `ServicesResourceTransformer` to merge SPI registries; preserve that when touching the CLI build.

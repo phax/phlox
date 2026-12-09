@@ -34,6 +34,7 @@ import org.apache.pdfbox.cos.COSName;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.common.filespecification.PDComplexFileSpecification;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.junit.Test;
 import org.verapdf.gf.foundry.VeraGreenfieldFoundryProvider;
 import org.verapdf.pdfa.Foundries;
@@ -61,6 +62,8 @@ import com.helger.kaltblut.core.model.EZugferdProfile;
 import com.helger.kaltblut.core.model.HybridMetadata;
 import com.helger.kaltblut.core.source.HybridSource;
 import com.helger.kaltblut.core.source.IHybridSource;
+import com.helger.kaltblut.core.validate.EHybridRuleSet;
+import com.helger.kaltblut.core.validate.EHybridSeverity;
 import com.helger.kaltblut.core.validate.HybridFinding;
 import com.helger.kaltblut.core.validate.HybridValidationResult;
 import com.helger.kaltblut.core.validate.HybridValidator;
@@ -193,17 +196,40 @@ public final class PdfInvoiceWriterPdfATest
     }
   }
 
+  /**
+   * Check a ZUGFeRD / Factur-X PDF with the rules of kaltblut including PDF/A-3. The reference date
+   * is pinned to the effective date of each rule set, so that the result does not change when a
+   * rule set becomes effective.
+   *
+   * @param sExpectedZugferd26ErrorRuleID
+   *        The ID of the only rule that is expected to fail with the rule set of ZUGFeRD 2.6. May
+   *        be <code>null</code> if the PDF must be valid with all rule sets.
+   */
   private static void _assertFacturX (final byte @NonNull [] aXml,
                                       final byte @NonNull [] aPdf,
                                       @NonNull final EZugferdProfile eExpectedProfile,
-                                      @NonNull final String sExpectedFileName) throws Exception
+                                      @NonNull final String sExpectedFileName,
+                                      @Nullable final String sExpectedZugferd26ErrorRuleID) throws Exception
   {
     final IHybridSource aSource = HybridSource.fromBytes (aPdf);
 
-    final HybridValidator aValidator = new HybridValidator ();
-    aValidator.getSettings ().setCountry (EZugferdCountry.DE).setCheckPdfA3 (true);
-    final HybridValidationResult aResult = aValidator.validate (aSource);
-    assertTrue (aResult.getAllFindings ().toString (), aResult.isValid ());
+    for (final EHybridRuleSet eRuleSet : EHybridRuleSet.values ())
+    {
+      final HybridValidator aValidator = new HybridValidator ();
+      aValidator.getSettings ()
+                .setCountry (EZugferdCountry.DE)
+                .setCheckPdfA3 (true)
+                .setReferenceDate (eRuleSet.getEffectiveDate ());
+      final HybridValidationResult aResult = aValidator.validate (aSource);
+      if (eRuleSet == EHybridRuleSet.ZUGFERD_2_6 && sExpectedZugferd26ErrorRuleID != null)
+      {
+        final ICommonsList <HybridFinding> aErrors = aResult.getFindings (EHybridSeverity.ERROR);
+        assertEquals (aErrors.toString (), 1, aErrors.size ());
+        assertEquals (sExpectedZugferd26ErrorRuleID, aErrors.getFirstOrNull ().getRuleID ());
+      }
+      else
+        assertTrue (eRuleSet + ": " + aResult.getAllFindings (), aResult.isValid ());
+    }
 
     final HybridMetadata aMeta = HybridInspector.readMetadata (aSource);
     assertTrue (aMeta.toString (), aMeta.isRecognisedHybridInvoice ());
@@ -220,7 +246,7 @@ public final class PdfInvoiceWriterPdfATest
     final byte [] aPdf = _render (_readCii (aXml),
                                   _createContext (EPdfALevel.PDF_A_3B).setEmbeddedSource (PdfEmbeddedSource.ofFacturX (aXml)),
                                   "cii-factur-x");
-    _assertFacturX (aXml, aPdf, EZugferdProfile.EN_16931, "factur-x.xml");
+    _assertFacturX (aXml, aPdf, EZugferdProfile.EN_16931, "factur-x.xml", null);
   }
 
   @Test
@@ -230,7 +256,7 @@ public final class PdfInvoiceWriterPdfATest
     final byte [] aPdf = _render (_readCii (aXml),
                                   _createContext (EPdfALevel.PDF_A_3B).setEmbeddedSource (PdfEmbeddedSource.ofFacturX (aXml)),
                                   "cii-xrechnung");
-    _assertFacturX (aXml, aPdf, EZugferdProfile.XRECHNUNG, "xrechnung.xml");
+    _assertFacturX (aXml, aPdf, EZugferdProfile.XRECHNUNG, "xrechnung.xml", null);
   }
 
   private static void _assertFails (@NonNull final PhloxInvoice aInvoice,
@@ -276,6 +302,40 @@ public final class PdfInvoiceWriterPdfATest
                   "2026");
   }
 
+  @NonNull
+  private static ICommonsSortedSet <String> _getEmbeddedFileNames (final byte @NonNull [] aPdf) throws Exception
+  {
+    try (final PDDocument aDoc = Loader.loadPDF (aPdf))
+    {
+      return new CommonsTreeSet <> (aDoc.getDocumentCatalog ().getNames ().getEmbeddedFiles ().getNames ().keySet ());
+    }
+  }
+
+  @Test
+  public void testEmbedAttachmentsReservedNames () throws Exception
+  {
+    // The names reserved for the invoice XML get ".orig" before the extension, also without
+    // ZUGFeRD / Factur-X and ignoring case
+    for (final String [] aPair : new String [] [] { { "factur-x.xml", "factur-x.orig.xml" },
+                                                    { "xrechnung.xml", "xrechnung.orig.xml" },
+                                                    { "zugferd-invoice.xml", "zugferd-invoice.orig.xml" },
+                                                    { "ZUGFeRD-invoice.xml", "ZUGFeRD-invoice.orig.xml" },
+                                                    { "XRechnung.XML", "XRechnung.orig.XML" },
+                                                    { "factur-xubl.xml", "factur-xubl.xml" },
+                                                    { "invoice.xml", "invoice.xml" } })
+    {
+      final PhloxInvoice aInvoice = _readUbl (_readBytes (UBL_ATTACHMENT_FILE));
+      aInvoice.supportingDocuments ()
+              .findFirst (x -> x.getAttachment () != null && x.getAttachment ().getBinary () != null)
+              .getAttachment ()
+              .setFilename (aPair[0]);
+      final byte [] aPdf = _render (aInvoice,
+                                    _createContext (EPdfALevel.PDF_A_3B).setEmbedAttachments (true),
+                                    "ubl-3b-attachments-reserved");
+      assertTrue (aPair[0] + ": " + _getEmbeddedFileNames (aPdf), _getEmbeddedFileNames (aPdf).contains (aPair[1]));
+    }
+  }
+
   @Test
   public void testEmbedAttachments () throws Exception
   {
@@ -316,11 +376,40 @@ public final class PdfInvoiceWriterPdfATest
   public void testFacturXWithAttachments () throws Exception
   {
     final byte [] aXml = _readBytes (CII_ATTACHMENT_FILE);
-    final byte [] aPdf = _render (_readCii (aXml),
+    final PhloxInvoice aInvoice = _readCii (aXml);
+
+    // The attachment 'EHF.pdf' of the invoice is declared as application/pdf, but it is text, and
+    // ZUGFeRD 2.6 requires the MIME type to match the content
+    _assertFails (aInvoice,
+                  _createContext (EPdfALevel.PDF_A_3B).setEmbeddedSource (PdfEmbeddedSource.ofFacturX (aXml))
+                                                      .setEmbedAttachments (true),
+                  "'EHF.pdf': the MIME type 'application/pdf' (PDF) does not match the content (TXT)");
+
+    // Forced: embedded as declared, so the PDF fails BR-HYBRID-19 of ZUGFeRD 2.6
+    final byte [] aPdf = _render (aInvoice,
+                                  _createContext (EPdfALevel.PDF_A_3B).setEmbeddedSource (PdfEmbeddedSource.ofFacturX (aXml))
+                                                                      .setEmbedAttachments (true)
+                                                                      .setForceAttachments (true),
+                                  "cii-factur-x-attachments-forced");
+    _assertFacturX (aXml, aPdf, EZugferdProfile.EN_16931, "factur-x.xml", "BR-HYBRID-19");
+    assertEquals (new CommonsTreeSet <> ("factur-x.xml", "EHF.pdf"), _getEmbeddedFileNames (aPdf));
+  }
+
+  @Test
+  public void testFacturXWithPermittedAttachment () throws Exception
+  {
+    final byte [] aXml = _readBytes (CII_ATTACHMENT_FILE);
+    final PhloxInvoice aInvoice = _readCii (aXml);
+    // Declare the text attachment as what it is, with a name reserved for the invoice XML
+    final PhloxAttachment aAttachment = aInvoice.supportingDocuments ().getFirstOrNull ().getAttachment ();
+    aAttachment.setMimeCode ("text/plain").setFilename ("Factur-X.XML");
+
+    final byte [] aPdf = _render (aInvoice,
                                   _createContext (EPdfALevel.PDF_A_3B).setEmbeddedSource (PdfEmbeddedSource.ofFacturX (aXml))
                                                                       .setEmbedAttachments (true),
                                   "cii-factur-x-attachments");
-    _assertFacturX (aXml, aPdf, EZugferdProfile.EN_16931, "factur-x.xml");
+    _assertFacturX (aXml, aPdf, EZugferdProfile.EN_16931, "factur-x.xml", null);
+    assertEquals (new CommonsTreeSet <> ("factur-x.xml", "Factur-X.orig.XML"), _getEmbeddedFileNames (aPdf));
   }
 
   @Test

@@ -63,6 +63,11 @@ public class PdfRenderContext extends AbstractRenderContext <PdfRenderContext>
   public static final boolean DEFAULT_PDF_UA = false;
   /** By default the attached documents (BG-24) are not embedded into the PDF. */
   public static final boolean DEFAULT_EMBED_ATTACHMENTS = false;
+  /**
+   * By default a ZUGFeRD / Factur-X PDF is not created if an attached document has a format that
+   * Factur-X does not permit.
+   */
+  public static final boolean DEFAULT_FORCE_ATTACHMENTS = false;
   /** Default font of table headers. */
   public static final FontSpec DEFAULT_TABLE_HEADER_FONT = new FontSpec (PreloadFont.REGULAR_BOLD,
                                                                          7.5f,
@@ -80,6 +85,7 @@ public class PdfRenderContext extends AbstractRenderContext <PdfRenderContext>
   private ZonedDateTime m_aDocumentCreationDateTime;
   private PdfEmbeddedSource m_aEmbeddedSource;
   private boolean m_bEmbedAttachments = DEFAULT_EMBED_ATTACHMENTS;
+  private boolean m_bForceAttachments = DEFAULT_FORCE_ATTACHMENTS;
   private boolean m_bPdfUA = DEFAULT_PDF_UA;
   private IPLMissingCodePointCallback m_aMissingCodePointCallback;
 
@@ -601,6 +607,38 @@ public class PdfRenderContext extends AbstractRenderContext <PdfRenderContext>
     return this;
   }
 
+  /**
+   * Check if attached documents are embedded into a ZUGFeRD / Factur-X PDF even if Factur-X does not
+   * permit them.
+   *
+   * @return {@code true} if they are embedded anyway. Default is
+   *         {@link #DEFAULT_FORCE_ATTACHMENTS}.
+   */
+  public boolean isForceAttachments ()
+  {
+    return m_bForceAttachments;
+  }
+
+  /**
+   * Embed the attached documents into a ZUGFeRD / Factur-X PDF even if Factur-X does not permit
+   * them. Factur-X permits only PDF, TXT, GIF, TIFF, JPG, CSV, XML, JSON, XLS, XLSX and ODS, and
+   * from ZUGFeRD 2.6 / Factur-X 1.10 the MIME type must match the content (BR-HYBRID-19). Without
+   * this option such an attachment stops the creation of the PDF; with it, the attachment is
+   * embedded as the invoice declares it, a warning is logged, and the PDF does not conform to
+   * Factur-X. Only used with {@link #setEmbedAttachments(boolean)} and
+   * {@link PdfEmbeddedSource#ofFacturX(byte[])}.
+   *
+   * @param bForceAttachments
+   *        {@code true} to embed them anyway.
+   * @return this for chaining.
+   */
+  @NonNull
+  public PdfRenderContext setForceAttachments (final boolean bForceAttachments)
+  {
+    m_bForceAttachments = bForceAttachments;
+    return this;
+  }
+
   private void _registerDefaultStyles ()
   {
     // The look of the default template
@@ -785,8 +823,8 @@ public class PdfRenderContext extends AbstractRenderContext <PdfRenderContext>
    * <li><code>bodyFont</code>, <code>headerFont</code>, <code>tableHeaderFont</code> - an object
    * with the keys <code>size</code>, <code>bold</code> and <code>color</code></li>
    * <li><code>pdfALevel</code> - <code>2b</code>, <code>2u</code>, <code>3a</code>, <code>3b</code>
-   * or <code>3u</code>; <code>pdfUA</code> and <code>embedAttachments</code> - <code>true</code> or
-   * <code>false</code></li>
+   * or <code>3u</code>; <code>pdfUA</code>, <code>embedAttachments</code> and
+   * <code>forceAttachments</code> - <code>true</code> or <code>false</code></li>
    * <li><code>documentCreationDateTime</code> - ISO 8601 date and time with offset</li>
    * <li><code>blockStyles</code> - an object that maps the name of a block class of the template
    * (<code>{{class:name}}</code>, <code>{{group:name}}</code>) to an object with the keys
@@ -820,6 +858,7 @@ public class PdfRenderContext extends AbstractRenderContext <PdfRenderContext>
                     "pdfALevel",
                     "pdfUA",
                     "embedAttachments",
+                    "forceAttachments",
                     "documentCreationDateTime");
 
     final String sPageSize = aPdf.getString ("pageSize");
@@ -849,6 +888,9 @@ public class PdfRenderContext extends AbstractRenderContext <PdfRenderContext>
     final Boolean aEmbedAttachments = aPdf.getBoolean ("embedAttachments");
     if (aEmbedAttachments != null)
       m_bEmbedAttachments = aEmbedAttachments.booleanValue ();
+    final Boolean aForceAttachments = aPdf.getBoolean ("forceAttachments");
+    if (aForceAttachments != null)
+      m_bForceAttachments = aForceAttachments.booleanValue ();
     final String sCreationDateTime = aPdf.getString ("documentCreationDateTime");
     if (sCreationDateTime != null)
       m_aDocumentCreationDateTime = _getCreationDateTime (aPdf, sCreationDateTime);

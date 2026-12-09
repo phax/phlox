@@ -66,6 +66,9 @@ public final class MockPhloxTestFiles
                                                   "2017/cii/zugferd/2.5.2/en16931/factur-x-1.xml",
                                                   "2017/cii/zugferd/2.5.2/en16931/factur-x-11.xml",
                                                   "2017/cii/zugferd/2.5.2/en16931/factur-x-20.xml",
+                                                  "2017/cii/zugferd/2.6/en16931/factur-x-1.xml",
+                                                  "2017/cii/zugferd/2.6/en16931/factur-x-11.xml",
+                                                  "2017/cii/zugferd/2.6/en16931/factur-x-20.xml",
                                                   "2026/ubl/invoice/d25a-full-invoice-ubl.xml",
                                                   "2026/ubl/invoice/d25a-minimal-invoice-ubl.xml",
                                                   "2026/ubl/invoice/d25a-new-bg34-invoice-ubl.xml",
@@ -235,6 +238,35 @@ public final class MockPhloxTestFiles
   private static final String [] CII_D16B_ZUGFERD_FILES = { "2017/cii/zugferd/2.5.2/en16931/factur-x-1.xml",
                                                             "2017/cii/zugferd/2.5.2/en16931/factur-x-11.xml",
                                                             "2017/cii/zugferd/2.5.2/en16931/factur-x-20.xml" };
+
+  // EN 16931:2017 / CII D25A-1 — samples of the ZUGFeRD 2.6 profile EN 16931; BT-24 stays EN 16931:2017
+  // (imported from phive-rules-zugferd/src/test/resources/external/test-files/2.6/en16931)
+  private static final String [] CII_D16B_ZUGFERD_26_FILES = { "2017/cii/zugferd/2.6/en16931/factur-x-1.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-2.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-3.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-4.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-5.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-6.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-7.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-8.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-9.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-10.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-11.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-12.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-13.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-14.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-15.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-16.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-17.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-18.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-19.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-20.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-21.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-22.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-23.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-24.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-25.xml",
+                                                              "2017/cii/zugferd/2.6/en16931/factur-x-26.xml" };
 
   // EN 16931:2026 / UBL 2.5 — Invoices
   private static final String [] UBL25_INVOICE_FILES = { "2026/ubl/invoice/d25a-coverage-card-invoice-ubl.xml",
@@ -421,6 +453,18 @@ public final class MockPhloxTestFiles
   }
 
   /**
+   * Get the classpath resources for the samples of the ZUGFeRD 2.6 profile EN 16931 (26 files).
+   *
+   * @return Classpath resources for the samples of the ZUGFeRD 2.6 profile EN 16931 (26 files).
+   */
+  @NonNull
+  @ReturnsMutableCopy
+  public static ICommonsList <ClassPathResource> getCiiD16BZugferd26Files ()
+  {
+    return _toResources (CII_D16B_ZUGFERD_26_FILES);
+  }
+
+  /**
    * Get the classpath resources for every EN 16931:2017 CII D16B example file — core +.
    *
    * @return Classpath resources for every EN 16931:2017 CII D16B example file — core +
@@ -439,6 +483,7 @@ public final class MockPhloxTestFiles
     aList.addAll (_toResources (CII_D16B_TECHNICAL_FILES));
     aList.addAll (_toResources (CII_D16B_ISSUE_FILES));
     aList.addAll (_toResources (CII_D16B_ZUGFERD_FILES));
+    aList.addAll (_toResources (CII_D16B_ZUGFERD_26_FILES));
     return aList;
   }
 

@@ -27,6 +27,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.pdmodel.PDPage;
 import org.jspecify.annotations.NonNull;
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -87,6 +88,16 @@ public class PdfInvoiceWriter implements IInvoiceWriter <PdfRenderContext>
   public static final String FACTUR_X_VERSION = "1.0";
   /** The value of <code>fx:DocumentType</code> */
   public static final String FACTUR_X_DOCUMENT_TYPE = "INVOICE";
+  /**
+   * The file names that ZUGFeRD / Factur-X reserves for the invoice XML, in all generations:
+   * Factur-X and ZUGFeRD from 2.1, the XRECHNUNG profile, and ZUGFeRD 1.0 to 2.2
+   * (<code>ZUGFeRD-invoice.xml</code> in 1.0, <code>zugferd-invoice.xml</code> later; the names are
+   * compared ignoring case). An attached document with such a name gets <code>.orig</code> before
+   * the extension.
+   */
+  private static final String [] RESERVED_INVOICE_FILE_NAMES = { EFacturXConformanceLevel.FILE_NAME_FACTUR_X,
+                                                                 EFacturXConformanceLevel.FILE_NAME_XRECHNUNG,
+                                                                 "zugferd-invoice.xml" };
 
   private static final Logger LOGGER = LoggerFactory.getLogger (PdfInvoiceWriter.class);
 
@@ -230,16 +241,65 @@ public class PdfInvoiceWriter implements IInvoiceWriter <PdfRenderContext>
   }
 
   /**
+   * Insert <code>.orig</code> before the extension of a file name that ZUGFeRD / Factur-X reserves
+   * for the invoice XML (any generation, case insensitive), e.g. <code>factur-x.xml</code> becomes
+   * <code>factur-x.orig.xml</code>. So no tool takes an attached document for the invoice.
+   */
+  @NonNull
+  private static String _getUnreservedFileName (@NonNull final String sFileName)
+  {
+    for (final String sReserved : RESERVED_INVOICE_FILE_NAMES)
+      if (sReserved.equalsIgnoreCase (sFileName))
+      {
+        final int nDot = sFileName.lastIndexOf ('.');
+        return sFileName.substring (0, nDot) + ".orig" + sFileName.substring (nDot);
+      }
+    return sFileName;
+  }
+
+  /**
+   * Check an attached document against the formats that ZUGFeRD / Factur-X permits (BR-HYBRID-19).
+   *
+   * @return {@code null} if it is permitted, the reason otherwise.
+   */
+  @Nullable
+  private static String _getFacturXAttachmentError (final byte @NonNull [] aContent, @NonNull final String sMimeType)
+  {
+    final EFacturXAttachmentFormat eDeclared = EFacturXAttachmentFormat.getFromMimeTypeOrNull (sMimeType);
+    if (eDeclared == null)
+      return "the MIME type '" + sMimeType + "' is not one of a permitted format";
+    final EFacturXAttachmentFormat eDetected = EFacturXAttachmentFormat.detectOrNull (aContent);
+    if (eDetected == null)
+      return "the content is not one of the permitted formats";
+    if (!eDeclared.isMatchingContent (eDetected))
+      return "the MIME type '" +
+             sMimeType +
+             "' (" +
+             eDeclared.getDisplayName () +
+             ") does not match the content (" +
+             eDetected.getDisplayName () +
+             ")";
+    return null;
+  }
+
+  /**
    * Embed the attached documents (BT-125 of BG-24) with the relationship <code>Supplement</code>.
    * The file name and the MIME type come from the invoice, so they are reduced to a safe base name
-   * and a syntactically valid type. A missing or duplicate file name is replaced by a unique one.
+   * and a syntactically valid type. A file name reserved for the invoice XML gets <code>.orig</code>
+   * before its extension, and a missing or duplicate file name is replaced by a unique one. In a
+   * ZUGFeRD / Factur-X PDF each attachment must have a permitted format, unless
+   * {@link PdfRenderContext#isForceAttachments()} is set.
    */
-  private static void _addAttachments (@NonNull final PageLayoutPDF aPdf, @NonNull final PhloxInvoice aInvoice)
+  private static void _addAttachments (@NonNull final PageLayoutPDF aPdf,
+                                       @NonNull final PhloxInvoice aInvoice,
+                                       final boolean bFacturX,
+                                       final boolean bForceAttachments)
   {
     final ICommonsSet <String> aUsedNames = new CommonsHashSet <> ();
     for (final PdfAssociatedFile aFile : aPdf.getAllAssociatedFiles ())
       aUsedNames.add (aFile.getFileName ());
 
+    final ICommonsList <String> aErrors = new CommonsArrayList <> ();
     int nIndex = 0;
     for (final PhloxSupportingDocument aDoc : aInvoice.supportingDocuments ())
     {
@@ -248,12 +308,28 @@ public class PdfInvoiceWriter implements IInvoiceWriter <PdfRenderContext>
       if (aAttachment == null || aAttachment.getBinary () == null)
         continue;
 
-      String sFileName = PdfTextSupport.getSafeFileName (aAttachment.getFilename (), "attachment-" + nIndex);
+      String sFileName = _getUnreservedFileName (PdfTextSupport.getSafeFileName (aAttachment.getFilename (),
+                                                                                 "attachment-" + nIndex));
       if (aUsedNames.contains (sFileName))
         sFileName = nIndex + "-" + sFileName;
       aUsedNames.add (sFileName);
 
       final String sMimeType = PdfTextSupport.getSafeMimeType (aAttachment.getMimeCode ());
+      if (bFacturX)
+      {
+        final String sError = _getFacturXAttachmentError (aAttachment.getBinary (), sMimeType);
+        if (sError != null)
+        {
+          final String sMessage = "Attached document '" + PhloxLogHelper.sanitise (sFileName) + "': " + sError;
+          if (!bForceAttachments)
+          {
+            aErrors.add (sMessage);
+            continue;
+          }
+          LOGGER.warn (sMessage + " - embedded anyway, so the PDF does not conform to ZUGFeRD / Factur-X");
+        }
+      }
+
       final String sDescription = StringHelper.isNotEmpty (aDoc.getDescription ()) ? aDoc.getDescription ()
                                                                                    : aDoc.getReference ();
       aPdf.addAssociatedFile (new PdfAssociatedFile (aAttachment.getBinary (),
@@ -262,6 +338,10 @@ public class PdfInvoiceWriter implements IInvoiceWriter <PdfRenderContext>
                                                      sDescription,
                                                      EPdfAFRelationship.SUPPLEMENT));
     }
+    if (aErrors.isNotEmpty ())
+      throw new PhloxRuntimeException ("ZUGFeRD / Factur-X permits only attached documents of the formats PDF, TXT, GIF, TIFF, JPG, CSV, XML, JSON, XLS, XLSX and ODS, whose MIME type matches the content (BR-HYBRID-19). " +
+                                       String.join ("; ", aErrors) +
+                                       ". Use PdfRenderContext.setForceAttachments (or --force-attachments in the CLI) to embed them anyway.");
   }
 
   /**
@@ -297,7 +377,7 @@ public class PdfInvoiceWriter implements IInvoiceWriter <PdfRenderContext>
     {
       if (ePdfALevel == null || !ePdfALevel.isArbitraryEmbeddedFilesAllowed ())
         throw new PhloxRuntimeException ("Embedding the attached documents requires PDF/A-3 (PdfRenderContext.setPdfALevel)");
-      _addAttachments (aPdf, aInvoice);
+      _addAttachments (aPdf, aInvoice, aSource != null && aSource.isFacturX (), aCtx.isForceAttachments ());
     }
   }
 

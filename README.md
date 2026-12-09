@@ -104,8 +104,31 @@ java -jar phlox-cli/target/phlox-cli-full.jar -i invoice-cii.xml -f PDF -o invoi
 | `--pdfa` | PDF/A level of the PDF: `2b`, `2u`, `3a` (tagged), `3b` or `3u`; needs `--font` (or fonts in the theme) |
 | `--pdfua` | Create a PDF/UA-1 (accessible, tagged PDF); can be combined with `--pdfa`; needs `--font` (or fonts in the theme) |
 | `--embed-source` | Embed the input XML into the PDF (PDF/A-3, `3b` unless `--pdfa` is given) |
-| `--embed-attachments` | Embed the attached documents of the invoice (BG-24) into the PDF (PDF/A-3, `3b` unless `--pdfa` is given) |
+| `--embed-attachments` | Embed the attached documents of the invoice (BG-24) into the PDF (PDF/A-3, `3b` unless `--pdfa` is given). A file name reserved for the ZUGFeRD / Factur-X invoice XML gets `.orig` before its extension |
+| `--force-attachments` | With `--zugferd` and `--embed-attachments`: embed attached documents that ZUGFeRD / Factur-X does not permit (see below) |
 | `--zugferd` | Create a ZUGFeRD / Factur-X hybrid invoice from a CII invoice of EN 16931:2017 (PDF/A-3); `--zugferd-profile` overrides the profile derived from BT-24 |
+
+## ZUGFeRD / Factur-X
+
+phlox follows the PDF carrier rules of ZUGFeRD 1.0 to 2.6 / Factur-X 1.10 (2.6 applies from 2027-01-04).
+The output is checked with [kaltblut](https://github.com/phax/kaltblut) against the rules of ZUGFeRD 2.3.2 and of ZUGFeRD 2.6.
+
+- **Attached documents:** ZUGFeRD / Factur-X permits only PDF, TXT, GIF, TIFF, JPG, CSV, XML, JSON, XLS, XLSX and ODS, and from 2.6 the MIME type must match the content (BR-HYBRID-19).
+  EN 16931 also permits PNG, so a valid invoice can carry an attachment that a ZUGFeRD PDF must not have.
+  phlox detects the format from the content; such an attachment stops the creation of the PDF, unless `PdfRenderContext.setForceAttachments (true)` (`--force-attachments`, `pdf.forceAttachments` in a theme) embeds it anyway - the PDF then does not conform to ZUGFeRD / Factur-X.
+- **Reserved file names:** an attached document named like the invoice XML of any ZUGFeRD generation (`factur-x.xml`, `xrechnung.xml`, `zugferd-invoice.xml`, `ZUGFeRD-invoice.xml`, ignoring case) gets `.orig` before its extension (e.g. `factur-x.orig.xml`), so that no tool takes it for the invoice (BR-HYBRID-16). This applies to every PDF with embedded attachments.
+
+### Known gap: `fx:Version` of the XRECHNUNG profile
+
+phlox writes `fx:Version` `1.0` for all profiles, also for XRECHNUNG.
+ZUGFeRD 2.6 says that for XRECHNUNG `fx:Version` is the version of the embedded XRechnung specification, e.g. `3.0` (§6.6.1, §7.7), and BR-HYBRID-10 ("SHOULD be `1.0`") no longer applies to XRECHNUNG.
+The official XRechnung samples of ZUGFeRD 2.2, 2.5.2 and 2.6 carry `2.1` or `3.0`.
+
+phlox stays with `1.0` for now, because the specification contradicts itself:
+BR-HYBRID-09 (fatal) requires `fx:Version` to be a value of the code list HybridDocumentVersion, which in 2.6 still contains only `1.0`, `1p0`, `2p0`, `2p1` and `2p2` - not `3.0`.
+Until 2027-01-03 the rules of 2.5.2 apply, under which any value other than `1.0` is a BR-HYBRID-10 warning.
+`1.0` is the only value that passes every rule of every release.
+This will be revisited once the code list contains the XRechnung versions.
 
 ## Docker
 

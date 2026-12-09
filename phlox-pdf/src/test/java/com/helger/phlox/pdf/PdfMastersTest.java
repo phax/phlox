@@ -62,6 +62,7 @@ import com.helger.kaltblut.core.model.EZugferdCountry;
 import com.helger.kaltblut.core.model.HybridMetadata;
 import com.helger.kaltblut.core.source.HybridSource;
 import com.helger.kaltblut.core.source.IHybridSource;
+import com.helger.kaltblut.core.validate.EHybridRuleSet;
 import com.helger.kaltblut.core.validate.HybridValidationResult;
 import com.helger.kaltblut.core.validate.HybridValidator;
 import com.helger.pdflayout.pdfa.EPdfALevel;
@@ -180,17 +181,25 @@ public final class PdfMastersTest
 
   /**
    * Check that a PDF is a valid ZUGFeRD / Factur-X invoice that carries the given XML, with the
-   * rules of kaltblut including PDF/A-3.
+   * rules of kaltblut including PDF/A-3, with every rule set (ZUGFeRD 2.3.2 and 2.6).
    */
   private static void _assertFacturX (@NonNull final String sPath,
                                       final byte @NonNull [] aXml,
                                       final byte @NonNull [] aPdf) throws Exception
   {
     final IHybridSource aSource = HybridSource.fromBytes (aPdf);
-    final HybridValidator aValidator = new HybridValidator ();
-    aValidator.getSettings ().setCountry (EZugferdCountry.DE).setCheckPdfA3 (true);
-    final HybridValidationResult aResult = aValidator.validate (aSource);
-    assertTrue (sPath + ": " + aResult.getAllFindings (), aResult.isValid ());
+    // Pin the reference date to the effective date of each rule set, so that the result does not
+    // change when a rule set becomes effective
+    for (final EHybridRuleSet eRuleSet : EHybridRuleSet.values ())
+    {
+      final HybridValidator aValidator = new HybridValidator ();
+      aValidator.getSettings ()
+                .setCountry (EZugferdCountry.DE)
+                .setCheckPdfA3 (true)
+                .setReferenceDate (eRuleSet.getEffectiveDate ());
+      final HybridValidationResult aResult = aValidator.validate (aSource);
+      assertTrue (sPath + " (" + eRuleSet + "): " + aResult.getAllFindings (), aResult.isValid ());
+    }
     final HybridMetadata aMeta = HybridInspector.readMetadata (aSource);
     assertTrue (sPath + ": " + aMeta, aMeta.isRecognisedHybridInvoice ());
     assertArrayEquals (sPath, aXml, HybridExtractor.extractInvoiceXml (aSource));

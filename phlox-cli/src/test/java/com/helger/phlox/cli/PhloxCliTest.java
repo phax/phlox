@@ -639,6 +639,49 @@ public final class PhloxCliTest
   }
 
   @Test
+  public void testZugferdForceAttachments () throws IOException
+  {
+    // The attachment 'EHF.pdf' of CII_example2 is declared as application/pdf, but it is text
+    final Path aInvoice = Files.createTempFile ("phlox-cli-cii-", ".xml");
+    aInvoice.toFile ().deleteOnExit ();
+    try (final InputStream aIS = new ClassPathResource (MockPhloxTestFiles.BASE_PATH + "2017/cii/CII_example2.xml").getInputStream ())
+    {
+      Files.write (aInvoice, aIS.readAllBytes ());
+    }
+    final String sFont = _fontFile (EFontResourceRoboto.ROBOTO_NORMAL, "Regular.ttf").toString ();
+    final Path aOut = _tempFile (".pdf");
+    assertEquals (2,
+                  _run ("-i",
+                        aInvoice.toString (),
+                        "-f",
+                        "PDF",
+                        "--font",
+                        sFont,
+                        "--zugferd",
+                        "--embed-attachments",
+                        "-o",
+                        aOut.toString ()));
+    assertEquals (0,
+                  _run ("-i",
+                        aInvoice.toString (),
+                        "-f",
+                        "PDF",
+                        "--font",
+                        sFont,
+                        "--zugferd",
+                        "--embed-attachments",
+                        "--force-attachments",
+                        "-o",
+                        aOut.toString ()));
+    try (final PDDocument aDoc = Loader.loadPDF (aOut.toFile ()))
+    {
+      assertNotNull (aDoc.getDocumentCatalog ().getNames ().getEmbeddedFiles ().getNames ().get ("EHF.pdf"));
+    }
+    // PDF only
+    assertEquals (2, _run ("-i", aInvoice.toString (), "--force-attachments", "-o", _tempFile (".html").toString ()));
+  }
+
+  @Test
   public void testZugferd () throws IOException
   {
     final Path aOut = _tempFile (".pdf");

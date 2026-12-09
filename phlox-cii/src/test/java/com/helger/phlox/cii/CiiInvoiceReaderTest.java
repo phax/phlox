@@ -163,6 +163,12 @@ public final class CiiInvoiceReaderTest
   }
 
   @Test
+  public void testReadZugferd26Files ()
+  {
+    _readAllAndAssertWellFormed (MockPhloxTestFiles.getCiiD16BZugferd26Files (), "zugferd/2.6", 26);
+  }
+
+  @Test
   public void testReadEntireCorpus ()
   {
     // Sanity check: the union accessor returns every well-formed file across all tiers.
