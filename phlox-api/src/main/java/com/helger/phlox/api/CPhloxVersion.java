@@ -16,13 +16,8 @@
  */
 package com.helger.phlox.api;
 
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
-
 import com.helger.annotation.concurrent.Immutable;
-import com.helger.base.rt.NonBlockingProperties;
-import com.helger.base.rt.PropertiesHelper;
-import com.helger.io.resource.ClassPathResource;
+import com.helger.base.version.BuildVersionInfo;
 
 /**
  * Contains the version of phlox. The values are written into the resource
@@ -38,31 +33,11 @@ public final class CPhloxVersion
   /** The build timestamp - from the properties file. <code>undefined</code> if it cannot be read. */
   public static final String BUILD_TIMESTAMP;
 
-  private static final Logger LOGGER = LoggerFactory.getLogger (CPhloxVersion.class);
-
   static
   {
-    String sProjectVersion = null;
-    String sProjectTimestamp = null;
-    final NonBlockingProperties aProps = PropertiesHelper.loadProperties (ClassPathResource.getInputStream ("phlox-version.properties",
-                                                                                                            CPhloxVersion.class.getClassLoader ()));
-    if (aProps != null)
-    {
-      sProjectVersion = aProps.get ("version");
-      sProjectTimestamp = aProps.get ("timestamp");
-    }
-    if (sProjectVersion == null)
-    {
-      sProjectVersion = "undefined";
-      LOGGER.error ("Failed to load the phlox version number. If that happens during development, please rebuild the project.");
-    }
-    BUILD_VERSION = sProjectVersion;
-    if (sProjectTimestamp == null)
-    {
-      sProjectTimestamp = "undefined";
-      LOGGER.error ("Failed to load the phlox build timestamp. If that happens during development, please rebuild the project.");
-    }
-    BUILD_TIMESTAMP = sProjectTimestamp;
+    final BuildVersionInfo aInfo = BuildVersionInfo.readFromClassPath (CPhloxVersion.class, "phlox-version.properties");
+    BUILD_VERSION = aInfo.getVersion ();
+    BUILD_TIMESTAMP = aInfo.getTimestamp ();
   }
 
   private CPhloxVersion ()
